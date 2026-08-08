@@ -1,0 +1,24 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: contract-service
+    url: http://contract-service:3001
+    routes:
+      - name: contract-routes
+        paths:
+          - /api/v1/contracts
+  - name: inventory-service
+    url: http://inventory-service:3002
+    routes:
+      - name: inventory-routes
+        paths:
+          - /api/v1/inventory
+
+plugins:
+  - name: rate-limiting
+    config:
+      second: 5
+      hour: 10000
+      policy: local
+

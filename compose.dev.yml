@@ -1,0 +1,41 @@
+services:
+  kong-gateway:
+    image: kong:3.8  # Fixed: Points to a highly stable, valid Docker Hub image
+    container_name: b2b-kong-gateway
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /opt/kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+    volumes:
+      - ./config/kong:/opt/kong
+    ports:
+      - "8000:8000"  # Public API Traffic entry point
+      - "8001:8001"  # Kong Admin Loop interface
+    networks:
+      - laundry-network
+
+  contract-db:
+    image: postgres:15-alpine
+    container_name: b2b-contract-db
+    environment:
+      POSTGRES_USER: user_contract
+      POSTGRES_PASSWORD: password_contract
+      POSTGRES_DB: contract_production
+    ports:
+      - "5431:5432"  # Offloaded port to protect other local projects
+    networks:
+      - laundry-network
+
+  inventory-db:
+    image: mongo:6.0
+    container_name: b2b-inventory-db
+    ports:
+      - "27018:27017" # Offloaded port to protect other local projects
+    networks:
+      - laundry-network
+
+networks:
+  laundry-network:
+    driver: bridge
+

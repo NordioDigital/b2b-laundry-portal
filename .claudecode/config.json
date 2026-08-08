@@ -1,0 +1,15 @@
+{
+  "projectName": "Corporate Dry Cleaning Portal",
+  "watchMode": true,
+  "allowedTools": [
+    "view_file",
+    "edit_file",
+    "execute_bash",
+    "glob_search"
+  ],
+  "environment": {
+    "NODE_ENV": "development",
+    "KONG_DECLARATIVE_CONFIG": "/config/kong/kong.yml"
+  }
+}
+
