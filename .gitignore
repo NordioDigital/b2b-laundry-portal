@@ -1,1 +1,6 @@
 .DS_Store
+
+# Local Postman workspace scaffolding (account/workspace-specific).
+# The shareable collection lives at services/inventory/postman_collection.json
+.postman/
+postman/
