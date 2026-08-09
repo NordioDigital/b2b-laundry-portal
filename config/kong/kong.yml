@@ -2,6 +2,24 @@ _format_version: "3.0"
 _transform: true
 
 services:
+  # Login proxy to NordioApex (Supabase Auth). Keeps the frontend talking only
+  # to Kong (Rule 1): the browser POSTs credentials here, Kong injects the
+  # publishable anon key and forwards to Supabase, which returns the JWT.
+  # No jwt plugin here — login is unauthenticated (you don't have a token yet).
+  - name: auth-service
+    url: https://vnnpiyqfoftecrtandsq.supabase.co
+    routes:
+      - name: auth-routes
+        strip_path: false
+        paths:
+          - /auth/v1
+        plugins:
+          - name: request-transformer
+            config:
+              add:
+                headers:
+                  # Supabase publishable anon key (safe to expose to clients).
+                  - "apikey:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZubnBpeXFmb2Z0ZWNydGFuZHNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYyNzE2NDksImV4cCI6MjEwMTg0NzY0OX0.1rMTkTXuxDTslag1NxSjQxwDiKI_1Zbxtl4zws2gYvY"
   - name: contract-service
     url: http://contract-service:3001
     routes:

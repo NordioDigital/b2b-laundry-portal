@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "B2B Laundry — Inventory Service",
-    "description": "Inventory microservice via the Kong API Gateway (:8000). All routes require a NordioApex (Supabase) JWT. Set the `accessToken` collection variable to a signed-in user's access_token; every request inherits it as a Bearer token. Requisitions derive the requester from the token (no requestedBy in the body).",
+    "description": "Inventory microservice via the Kong API Gateway (:8000). Run 'Login (get access token)' first — it authenticates through Kong to NordioApex (Supabase) and auto-saves the JWT into the accessToken variable, which every other request sends as a Bearer token. Set the email/password variables to a provisioned user. Requisitions derive the requester from the token (no requestedBy in the body).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -22,9 +22,70 @@
     {
       "key": "accessToken",
       "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
     }
   ],
   "item": [
+    {
+      "name": "Login (get access token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const j = pm.response.json();",
+              "if (j && j.access_token) {",
+              "  pm.collectionVariables.set('accessToken', j.access_token);",
+              "  console.log('accessToken saved to collection variable');",
+              "} else {",
+              "  console.log('Login failed — no access_token:', pm.response.text());",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": {
+          "raw": "{{gateway}}/auth/v1/token?grant_type=password",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "auth",
+            "v1",
+            "token"
+          ],
+          "query": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            }
+          ]
+        }
+      }
+    },
     {
       "name": "Get inventory status",
       "request": {
