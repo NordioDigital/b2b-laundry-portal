@@ -69,6 +69,60 @@
           "path": ["api", "v1", "inventory", "issues"]
         }
       }
+    },
+    {
+      "name": "Create requisition (frontend)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestedBy\": \"usr_8f3ac2\",\n  \"lineItems\": [\n    { \"item\": \"sheet\", \"quantity\": 30 },\n    { \"item\": \"tablecloth\", \"quantity\": 10 }\n  ],\n  \"notes\": \"Room 204 turnover\"\n}"
+        },
+        "url": {
+          "raw": "{{gateway}}/api/v1/inventory/requisitions",
+          "host": ["{{gateway}}"],
+          "path": ["api", "v1", "inventory", "requisitions"]
+        }
+      }
+    },
+    {
+      "name": "List requisitions",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{gateway}}/api/v1/inventory/requisitions",
+          "host": ["{{gateway}}"],
+          "path": ["api", "v1", "inventory", "requisitions"]
+        }
+      }
+    },
+    {
+      "name": "Get requisition by id",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{gateway}}/api/v1/inventory/requisitions/REQ-0001",
+          "host": ["{{gateway}}"],
+          "path": ["api", "v1", "inventory", "requisitions", "REQ-0001"]
+        }
+      }
+    },
+    {
+      "name": "Create requisition over stock (expect 422)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestedBy\": \"usr_8f3ac2\",\n  \"lineItems\": [\n    { \"item\": \"sheet\", \"quantity\": 5 },\n    { \"item\": \"tablecloth\", \"quantity\": 99999 }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{gateway}}/api/v1/inventory/requisitions",
+          "host": ["{{gateway}}"],
+          "path": ["api", "v1", "inventory", "requisitions"]
+        }
+      }
     }
   ]
 }
