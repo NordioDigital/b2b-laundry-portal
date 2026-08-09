@@ -2,6 +2,7 @@ import express, { NextFunction, Request, Response } from 'express';
 import {
   InsufficientStockError,
   InventoryStore,
+  InventoryStorePort,
   isLinenItem,
   RequisitionInput,
   RequisitionShortfallError,
@@ -68,7 +69,15 @@ function parseRequisition(body: unknown): RequisitionInput | { error: string } {
   };
 }
 
-export function createApp(store: InventoryStore = new InventoryStore()): express.Express {
+/** Wrap an async handler so rejected promises reach the error middleware. */
+type AsyncHandler = (req: Request, res: Response) => Promise<unknown>;
+function wrap(handler: AsyncHandler) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    handler(req, res).catch(next);
+  };
+}
+
+export function createApp(store: InventoryStorePort = new InventoryStore()): express.Express {
   const app = express();
   app.use(express.json());
 
@@ -78,81 +87,99 @@ export function createApp(store: InventoryStore = new InventoryStore()): express
   });
 
   // GET current clean-stock snapshot.
-  app.get(`${API_BASE}/status`, (_req: Request, res: Response) => {
-    res.json({ stock: store.status() });
-  });
+  app.get(
+    `${API_BASE}/status`,
+    wrap(async (_req, res) => {
+      res.json({ stock: await store.status() });
+    }),
+  );
 
   // POST receipts — increment clean inventory as laundered items return.
-  app.post(`${API_BASE}/receipts`, (req: Request, res: Response) => {
-    const parsed = parseMutation(req.body);
-    if ('error' in parsed) {
-      return res.status(400).json({ error: parsed.error });
-    }
-    const remaining = store.receive(parsed.item, parsed.quantity);
-    return res.status(201).json({
-      item: parsed.item,
-      received: parsed.quantity,
-      cleanStock: remaining,
-    });
-  });
-
-  // POST issues — decrement clean stock; 422 when it would go negative.
-  app.post(`${API_BASE}/issues`, (req: Request, res: Response) => {
-    const parsed = parseMutation(req.body);
-    if ('error' in parsed) {
-      return res.status(400).json({ error: parsed.error });
-    }
-    try {
-      const remaining = store.issue(parsed.item, parsed.quantity);
-      return res.status(200).json({
+  app.post(
+    `${API_BASE}/receipts`,
+    wrap(async (req, res) => {
+      const parsed = parseMutation(req.body);
+      if ('error' in parsed) {
+        return res.status(400).json({ error: parsed.error });
+      }
+      const remaining = await store.receive(parsed.item, parsed.quantity);
+      return res.status(201).json({
         item: parsed.item,
-        issued: parsed.quantity,
+        received: parsed.quantity,
         cleanStock: remaining,
       });
-    } catch (err) {
-      if (err instanceof InsufficientStockError) {
-        return res.status(422).json({
-          error: err.message,
-          item: err.item,
-          requested: err.requested,
-          available: err.available,
-        });
+    }),
+  );
+
+  // POST issues — decrement clean stock; 422 when it would go negative.
+  app.post(
+    `${API_BASE}/issues`,
+    wrap(async (req, res) => {
+      const parsed = parseMutation(req.body);
+      if ('error' in parsed) {
+        return res.status(400).json({ error: parsed.error });
       }
-      throw err;
-    }
-  });
+      try {
+        const remaining = await store.issue(parsed.item, parsed.quantity);
+        return res.status(200).json({
+          item: parsed.item,
+          issued: parsed.quantity,
+          cleanStock: remaining,
+        });
+      } catch (err) {
+        if (err instanceof InsufficientStockError) {
+          return res.status(422).json({
+            error: err.message,
+            item: err.item,
+            requested: err.requested,
+            available: err.available,
+          });
+        }
+        throw err;
+      }
+    }),
+  );
 
   // POST requisitions — frontend generates a bundled request for linen.
   // Fulfilled atomically: all lines succeed, or none do (422).
-  app.post(`${API_BASE}/requisitions`, (req: Request, res: Response) => {
-    const parsed = parseRequisition(req.body);
-    if ('error' in parsed) {
-      return res.status(400).json({ error: parsed.error });
-    }
-    try {
-      const requisition = store.createRequisition(parsed);
-      return res.status(201).json({ requisition, stock: store.status() });
-    } catch (err) {
-      if (err instanceof RequisitionShortfallError) {
-        return res.status(422).json({ error: err.message, shortfalls: err.shortfalls });
+  app.post(
+    `${API_BASE}/requisitions`,
+    wrap(async (req, res) => {
+      const parsed = parseRequisition(req.body);
+      if ('error' in parsed) {
+        return res.status(400).json({ error: parsed.error });
       }
-      throw err;
-    }
-  });
+      try {
+        const requisition = await store.createRequisition(parsed);
+        return res.status(201).json({ requisition, stock: await store.status() });
+      } catch (err) {
+        if (err instanceof RequisitionShortfallError) {
+          return res.status(422).json({ error: err.message, shortfalls: err.shortfalls });
+        }
+        throw err;
+      }
+    }),
+  );
 
   // GET all requisitions (newest first).
-  app.get(`${API_BASE}/requisitions`, (_req: Request, res: Response) => {
-    res.json({ requisitions: store.listRequisitions() });
-  });
+  app.get(
+    `${API_BASE}/requisitions`,
+    wrap(async (_req, res) => {
+      res.json({ requisitions: await store.listRequisitions() });
+    }),
+  );
 
   // GET a single requisition by id.
-  app.get(`${API_BASE}/requisitions/:id`, (req: Request, res: Response) => {
-    const requisition = store.getRequisition(req.params.id);
-    if (!requisition) {
-      return res.status(404).json({ error: `Requisition "${req.params.id}" not found.` });
-    }
-    return res.json({ requisition });
-  });
+  app.get(
+    `${API_BASE}/requisitions/:id`,
+    wrap(async (req, res) => {
+      const requisition = await store.getRequisition(req.params.id);
+      if (!requisition) {
+        return res.status(404).json({ error: `Requisition "${req.params.id}" not found.` });
+      }
+      return res.json({ requisition });
+    }),
+  );
 
   // Fallback error handler.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

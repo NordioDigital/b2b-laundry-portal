@@ -20,6 +20,8 @@ services:
     container_name: inventory-service  # must match the host in config/kong/kong.yml
     environment:
       PORT: "3002"
+      MONGO_URL: mongodb://inventory-db:27017
+      MONGO_DB: inventory
     expose:
       - "3002"          # reachable inside laundry-network (via Kong); not published to host
     depends_on:
@@ -44,10 +46,15 @@ services:
     container_name: b2b-inventory-db
     ports:
       - "27018:27017" # Offloaded port to protect other local projects
+    volumes:
+      - inventory-data:/data/db  # persist inventory across restarts
     networks:
       - laundry-network
 
 networks:
   laundry-network:
     driver: bridge
+
+volumes:
+  inventory-data:
 

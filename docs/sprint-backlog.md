@@ -27,6 +27,18 @@
   - `400` for malformed bodies (missing `requestedBy`, empty `lineItems`, bad item/quantity).
 - **Verification:** Jest integration tests (11 passing) + `postman_collection.json` requisition requests exercised through the gateway at `http://localhost:8000`.
 
+### TASK-003: Wire Inventory API to MongoDB persistence
+- **Status:** [x] Completed
+- **Location:** `/services/inventory/`
+- **DB:** MongoDB (`inventory-db`, `mongo:6.0`) — matches the architecture-of-record.
+- **Context:** Inventory state is currently in-memory and resets on restart. Persist stock + requisitions to MongoDB.
+- **Functional requirements:**
+  - Introduce an `InventoryStorePort` interface; keep the in-memory store as an offline/test implementation and add a `MongoInventoryStore`.
+  - Stock modeled as a **single document** so multi-item requisition decrements stay atomic (oversell-proof) without distributed transactions.
+  - Collections: `stock` (single ledger doc), `requisitions`, `counters` (for `REQ-####` ids). Idempotent seed of `sheet 100 / tablecloth 40` on first boot.
+  - Service connects via `MONGO_URL`; add a named volume so data survives restarts. No change to the HTTP contract or the Kong route.
+- **Verification:** existing 11 HTTP tests stay green (in-memory); add a `mongodb-memory-server` integration test for the Mongo atomic logic; prove persistence by restarting the container and confirming stock is retained.
+
 ---
 
 ## Workflow note

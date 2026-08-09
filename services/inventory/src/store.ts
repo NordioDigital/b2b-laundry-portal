@@ -1,9 +1,12 @@
 /**
- * Stateful in-memory tracking structure for clean linen stock.
+ * Inventory storage contract and the in-memory implementation.
  *
  * Per the architecture guardrails, inventory state is owned natively by this
- * microservice (inventory_schema boundary). This in-memory store stands in for
- * the MongoDB-backed collection during early development.
+ * microservice (inventory_schema boundary). Two implementations of
+ * InventoryStorePort exist: this in-memory store (fast, offline — used by the
+ * HTTP tests and as a local fallback) and the MongoDB-backed store in
+ * ./mongoStore.ts (used in the running service). The methods are async so both
+ * implementations share one interface.
  */
 
 export type LinenItem = 'sheet' | 'tablecloth';
@@ -15,7 +18,21 @@ export function isLinenItem(value: unknown): value is LinenItem {
 }
 
 /** Clean-stock quantity per linen item. */
-type StockLedger = Record<LinenItem, number>;
+export type StockLedger = Record<LinenItem, number>;
+
+/**
+ * Storage contract shared by the in-memory and MongoDB implementations.
+ * All methods are async so the same interface fits a real database.
+ */
+export interface InventoryStorePort {
+  status(): Promise<StockLedger>;
+  receive(item: LinenItem, quantity: number): Promise<number>;
+  issue(item: LinenItem, quantity: number): Promise<number>;
+  createRequisition(input: RequisitionInput): Promise<Requisition>;
+  listRequisitions(): Promise<Requisition[]>;
+  getRequisition(id: string): Promise<Requisition | undefined>;
+  reset(initial?: Partial<StockLedger>): Promise<void>;
+}
 
 /** A single requested line within a requisition. */
 export interface RequisitionLine {
@@ -41,7 +58,7 @@ export interface Requisition extends RequisitionInput {
   createdAt: string;
 }
 
-export class InventoryStore {
+export class InventoryStore implements InventoryStorePort {
   private ledger: StockLedger;
   private requisitions: Requisition[] = [];
   private reqSequence = 0;
@@ -51,12 +68,12 @@ export class InventoryStore {
   }
 
   /** Current clean-stock snapshot. */
-  status(): StockLedger {
+  async status(): Promise<StockLedger> {
     return { ...this.ledger };
   }
 
   /** Increment clean stock as laundered items are received back. */
-  receive(item: LinenItem, quantity: number): number {
+  async receive(item: LinenItem, quantity: number): Promise<number> {
     this.ledger[item] += quantity;
     return this.ledger[item];
   }
@@ -65,7 +82,7 @@ export class InventoryStore {
    * Decrement clean stock as items are issued out. Returns the remaining
    * quantity, or throws InsufficientStockError if the request exceeds stock.
    */
-  issue(item: LinenItem, quantity: number): number {
+  async issue(item: LinenItem, quantity: number): Promise<number> {
     const available = this.ledger[item];
     if (quantity > available) {
       throw new InsufficientStockError(item, quantity, available);
@@ -80,7 +97,7 @@ export class InventoryStore {
    * RequisitionShortfallError is thrown. Otherwise all lines are issued and a
    * persisted requisition record is returned.
    */
-  createRequisition(input: RequisitionInput): Requisition {
+  async createRequisition(input: RequisitionInput): Promise<Requisition> {
     // Aggregate quantities per item so duplicate lines are checked together.
     const totals = new Map<LinenItem, number>();
     for (const line of input.lineItems) {
@@ -116,17 +133,17 @@ export class InventoryStore {
   }
 
   /** All generated requisitions, newest first. */
-  listRequisitions(): Requisition[] {
+  async listRequisitions(): Promise<Requisition[]> {
     return [...this.requisitions].reverse();
   }
 
   /** Look up a single requisition by id, or undefined if not found. */
-  getRequisition(id: string): Requisition | undefined {
+  async getRequisition(id: string): Promise<Requisition | undefined> {
     return this.requisitions.find((r) => r.id === id);
   }
 
   /** Test/utility helper to reset state. */
-  reset(initial?: Partial<StockLedger>): void {
+  async reset(initial?: Partial<StockLedger>): Promise<void> {
     this.ledger = { sheet: 0, tablecloth: 0, ...initial };
     this.requisitions = [];
     this.reqSequence = 0;
