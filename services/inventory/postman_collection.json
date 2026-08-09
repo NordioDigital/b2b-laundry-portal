@@ -1,13 +1,27 @@
 {
   "info": {
     "name": "B2B Laundry — Inventory Service",
-    "description": "Manual validation gate for the Inventory microservice, routed through the Kong API Gateway on :8000.",
+    "description": "Inventory microservice via the Kong API Gateway (:8000). All routes require a NordioApex (Supabase) JWT. Set the `accessToken` collection variable to a signed-in user's access_token; every request inherits it as a Bearer token. Requisitions derive the requester from the token (no requestedBy in the body).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
   },
   "variable": [
     {
       "key": "gateway",
       "value": "http://localhost:8000"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
     }
   ],
   "item": [
@@ -17,8 +31,15 @@
         "method": "GET",
         "url": {
           "raw": "{{gateway}}/api/v1/inventory/status",
-          "host": ["{{gateway}}"],
-          "path": ["api", "v1", "inventory", "status"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "status"
+          ]
         }
       }
     },
@@ -26,15 +47,27 @@
       "name": "Receive clean stock (sheets)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"item\": \"sheet\",\n  \"quantity\": 25\n}"
         },
         "url": {
           "raw": "{{gateway}}/api/v1/inventory/receipts",
-          "host": ["{{gateway}}"],
-          "path": ["api", "v1", "inventory", "receipts"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "receipts"
+          ]
         }
       }
     },
@@ -42,15 +75,27 @@
       "name": "Issue clean stock (tablecloths)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"item\": \"tablecloth\",\n  \"quantity\": 5\n}"
         },
         "url": {
           "raw": "{{gateway}}/api/v1/inventory/issues",
-          "host": ["{{gateway}}"],
-          "path": ["api", "v1", "inventory", "issues"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "issues"
+          ]
         }
       }
     },
@@ -58,15 +103,27 @@
       "name": "Issue over stock (expect 422)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"item\": \"tablecloth\",\n  \"quantity\": 99999\n}"
         },
         "url": {
           "raw": "{{gateway}}/api/v1/inventory/issues",
-          "host": ["{{gateway}}"],
-          "path": ["api", "v1", "inventory", "issues"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "issues"
+          ]
         }
       }
     },
@@ -74,15 +131,27 @@
       "name": "Create requisition (frontend)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"requestedBy\": \"usr_8f3ac2\",\n  \"lineItems\": [\n    { \"item\": \"sheet\", \"quantity\": 30 },\n    { \"item\": \"tablecloth\", \"quantity\": 10 }\n  ],\n  \"notes\": \"Room 204 turnover\"\n}"
+          "raw": "{\n  \"lineItems\": [\n    {\n      \"item\": \"sheet\",\n      \"quantity\": 30\n    },\n    {\n      \"item\": \"tablecloth\",\n      \"quantity\": 10\n    }\n  ],\n  \"notes\": \"Room 204 turnover\"\n}"
         },
         "url": {
           "raw": "{{gateway}}/api/v1/inventory/requisitions",
-          "host": ["{{gateway}}"],
-          "path": ["api", "v1", "inventory", "requisitions"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "requisitions"
+          ]
         }
       }
     },
@@ -92,8 +161,15 @@
         "method": "GET",
         "url": {
           "raw": "{{gateway}}/api/v1/inventory/requisitions",
-          "host": ["{{gateway}}"],
-          "path": ["api", "v1", "inventory", "requisitions"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "requisitions"
+          ]
         }
       }
     },
@@ -103,8 +179,16 @@
         "method": "GET",
         "url": {
           "raw": "{{gateway}}/api/v1/inventory/requisitions/REQ-0001",
-          "host": ["{{gateway}}"],
-          "path": ["api", "v1", "inventory", "requisitions", "REQ-0001"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "requisitions",
+            "REQ-0001"
+          ]
         }
       }
     },
@@ -112,15 +196,27 @@
       "name": "Create requisition over stock (expect 422)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"requestedBy\": \"usr_8f3ac2\",\n  \"lineItems\": [\n    { \"item\": \"sheet\", \"quantity\": 5 },\n    { \"item\": \"tablecloth\", \"quantity\": 99999 }\n  ]\n}"
+          "raw": "{\n  \"lineItems\": [\n    {\n      \"item\": \"sheet\",\n      \"quantity\": 5\n    },\n    {\n      \"item\": \"tablecloth\",\n      \"quantity\": 99999\n    }\n  ]\n}"
         },
         "url": {
           "raw": "{{gateway}}/api/v1/inventory/requisitions",
-          "host": ["{{gateway}}"],
-          "path": ["api", "v1", "inventory", "requisitions"]
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventory",
+            "requisitions"
+          ]
         }
       }
     }

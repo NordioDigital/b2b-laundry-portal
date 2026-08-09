@@ -15,6 +15,27 @@ services:
         strip_path: false
         paths:
           - /api/v1/inventory
+        plugins:
+          # Verify NordioApex (Supabase) JWTs at the edge. Missing/invalid/
+          # expired tokens are rejected with 401 before reaching the service.
+          - name: jwt
+            config:
+              claims_to_verify:
+                - exp
+
+# NordioApex identity provider — Supabase ES256 signing key (public; safe to
+# commit). `key` MUST equal the token `iss`. Rotate this block when Supabase
+# rotates its JWT signing key (open-source Kong uses a static key, no JWKS auto-refresh).
+consumers:
+  - username: nordioapex
+    jwt_secrets:
+      - key: "https://vnnpiyqfoftecrtandsq.supabase.co/auth/v1"
+        algorithm: ES256
+        rsa_public_key: |
+          -----BEGIN PUBLIC KEY-----
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXV4MEVLs2hSXw6daMS5VzjbBzyw3
+          wOwRtz408WMewu9Qx4cVD5wCj8tNhaoCXjZTV5bIy9Ow3cUM8VVfIzqxHw==
+          -----END PUBLIC KEY-----
 
 plugins:
   - name: rate-limiting

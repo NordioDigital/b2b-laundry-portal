@@ -1,10 +1,11 @@
 import express, { NextFunction, Request, Response } from 'express';
+import { authenticate, requirePermission } from './auth';
 import {
   InsufficientStockError,
   InventoryStore,
   InventoryStorePort,
   isLinenItem,
-  RequisitionInput,
+  RequisitionLine,
   RequisitionShortfallError,
 } from './store';
 
@@ -32,25 +33,22 @@ function parseMutation(
 }
 
 /**
- * Validates a requisition body: { requestedBy, lineItems[], notes? }.
- * Returns a typed RequisitionInput or an error message.
+ * Validates a requisition body: { lineItems[], notes? }. The requester identity
+ * is NOT taken from the body — it is derived from the authenticated token `sub`
+ * by the route handler (closes the spoofable-requestedBy gap).
  */
-function parseRequisition(body: unknown): RequisitionInput | { error: string } {
+function parseRequisition(
+  body: unknown,
+): { lineItems: RequisitionLine[]; notes?: string } | { error: string } {
   if (typeof body !== 'object' || body === null) {
     return { error: 'Request body must be a JSON object.' };
   }
-  const { requestedBy, lineItems, notes } = body as Record<string, unknown>;
+  const { lineItems, notes } = body as Record<string, unknown>;
 
-  if (typeof requestedBy !== 'string' || requestedBy.trim() === '') {
-    return {
-      error:
-        'Field "requestedBy" must be a non-empty string (authenticated user/account id from the frontend app).',
-    };
-  }
   if (!Array.isArray(lineItems) || lineItems.length === 0) {
     return { error: 'Field "lineItems" must be a non-empty array.' };
   }
-  const parsedLines = [];
+  const parsedLines: RequisitionLine[] = [];
   for (const [i, line] of lineItems.entries()) {
     const parsed = parseMutation(line);
     if ('error' in parsed) {
@@ -63,7 +61,6 @@ function parseRequisition(body: unknown): RequisitionInput | { error: string } {
   }
 
   return {
-    requestedBy: requestedBy.trim(),
     lineItems: parsedLines,
     ...(notes !== undefined ? { notes } : {}),
   };
@@ -81,14 +78,18 @@ export function createApp(store: InventoryStorePort = new InventoryStore()): exp
   const app = express();
   app.use(express.json());
 
-  // Liveness probe for the Kong health check / compose stack.
+  // Liveness probe for the Kong health check / compose stack (unauthenticated).
   app.get('/health', (_req: Request, res: Response) => {
     res.json({ status: 'ok', service: 'inventory-service' });
   });
 
+  // All inventory routes require a (Kong-verified) authenticated token.
+  app.use(API_BASE, authenticate);
+
   // GET current clean-stock snapshot.
   app.get(
     `${API_BASE}/status`,
+    requirePermission('inventory:read'),
     wrap(async (_req, res) => {
       res.json({ stock: await store.status() });
     }),
@@ -97,6 +98,7 @@ export function createApp(store: InventoryStorePort = new InventoryStore()): exp
   // POST receipts — increment clean inventory as laundered items return.
   app.post(
     `${API_BASE}/receipts`,
+    requirePermission('inventory:write'),
     wrap(async (req, res) => {
       const parsed = parseMutation(req.body);
       if ('error' in parsed) {
@@ -114,6 +116,7 @@ export function createApp(store: InventoryStorePort = new InventoryStore()): exp
   // POST issues — decrement clean stock; 422 when it would go negative.
   app.post(
     `${API_BASE}/issues`,
+    requirePermission('inventory:write'),
     wrap(async (req, res) => {
       const parsed = parseMutation(req.body);
       if ('error' in parsed) {
@@ -144,13 +147,18 @@ export function createApp(store: InventoryStorePort = new InventoryStore()): exp
   // Fulfilled atomically: all lines succeed, or none do (422).
   app.post(
     `${API_BASE}/requisitions`,
+    requirePermission('requisition:create'),
     wrap(async (req, res) => {
       const parsed = parseRequisition(req.body);
       if ('error' in parsed) {
         return res.status(400).json({ error: parsed.error });
       }
       try {
-        const requisition = await store.createRequisition(parsed);
+        // Identity comes from the verified token, never the request body.
+        const requisition = await store.createRequisition({
+          ...parsed,
+          requestedBy: req.auth!.userId,
+        });
         return res.status(201).json({ requisition, stock: await store.status() });
       } catch (err) {
         if (err instanceof RequisitionShortfallError) {
@@ -164,6 +172,7 @@ export function createApp(store: InventoryStorePort = new InventoryStore()): exp
   // GET all requisitions (newest first).
   app.get(
     `${API_BASE}/requisitions`,
+    requirePermission('inventory:read'),
     wrap(async (_req, res) => {
       res.json({ requisitions: await store.listRequisitions() });
     }),
@@ -172,6 +181,7 @@ export function createApp(store: InventoryStorePort = new InventoryStore()): exp
   // GET a single requisition by id.
   app.get(
     `${API_BASE}/requisitions/:id`,
+    requirePermission('inventory:read'),
     wrap(async (req, res) => {
       const requisition = await store.getRequisition(req.params.id);
       if (!requisition) {
