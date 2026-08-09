@@ -1,0 +1,74 @@
+{
+  "info": {
+    "name": "B2B Laundry — Inventory Service",
+    "description": "Manual validation gate for the Inventory microservice, routed through the Kong API Gateway on :8000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Get inventory status",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{gateway}}/api/v1/inventory/status",
+          "host": ["{{gateway}}"],
+          "path": ["api", "v1", "inventory", "status"]
+        }
+      }
+    },
+    {
+      "name": "Receive clean stock (sheets)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"item\": \"sheet\",\n  \"quantity\": 25\n}"
+        },
+        "url": {
+          "raw": "{{gateway}}/api/v1/inventory/receipts",
+          "host": ["{{gateway}}"],
+          "path": ["api", "v1", "inventory", "receipts"]
+        }
+      }
+    },
+    {
+      "name": "Issue clean stock (tablecloths)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"item\": \"tablecloth\",\n  \"quantity\": 5\n}"
+        },
+        "url": {
+          "raw": "{{gateway}}/api/v1/inventory/issues",
+          "host": ["{{gateway}}"],
+          "path": ["api", "v1", "inventory", "issues"]
+        }
+      }
+    },
+    {
+      "name": "Issue over stock (expect 422)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"item\": \"tablecloth\",\n  \"quantity\": 99999\n}"
+        },
+        "url": {
+          "raw": "{{gateway}}/api/v1/inventory/issues",
+          "host": ["{{gateway}}"],
+          "path": ["api", "v1", "inventory", "issues"]
+        }
+      }
+    }
+  ]
+}

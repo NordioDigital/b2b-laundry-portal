@@ -3,7 +3,7 @@
 ## Active tasks
 
 ### TASK-001: Core Inventory CRUD microservice engine
-- **Status:** [ ] Not started
+- **Status:** [x] Completed
 - **Location:** `/services/inventory/`
 - **Runtime port:** 3002
 - **DB boundary:** `inventory_schema` namespace

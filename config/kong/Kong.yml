@@ -12,6 +12,7 @@ services:
     url: http://inventory-service:3002
     routes:
       - name: inventory-routes
+        strip_path: false
         paths:
           - /api/v1/inventory
 
