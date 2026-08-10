@@ -1,0 +1,66 @@
+name: Agent boundaries & service tests
+
+# Owned by the devops-engineer agent (docs/agent-orchestration.md §1).
+# Enforces two things per PR:
+#   1. Changed files stay within the owning agent's directory
+#      (scripts/check-agent-boundaries.sh) — the hard backstop behind the
+#      one-owner-per-directory model in CLAUDE.md.
+#   2. Each service's own test suite still passes.
+#
+# NOTE: this workflow is a scaffold. As services move from empty to real
+# code (logistics, laundry, finance), add a matching job below following
+# the inventory-service pattern.
+
+on:
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  boundary-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # boundary script needs merge-base history
+
+      - name: Detect owning prefix(es) touched by this PR and check boundaries
+        run: |
+          set -euo pipefail
+          CHANGED="$(git diff --name-only origin/${{ github.base_ref }}...HEAD)"
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          check() {
+            owner="$1"; shift
+            if echo "$CHANGED" | grep -qE "^($(IFS='|'; echo "$*" | sed 's/ /|/g'))"; then
+              bash scripts/check-agent-boundaries.sh "$owner" "$@"
+            fi
+          }
+
+          check frontend-engineer apps/frontend-portal
+          check api-gateway-engineer apps/api-gateway config/kong
+          check contract-service-engineer services/contract
+          check inventory-service-engineer services/inventory
+          check logistics-service-engineer services/logistics
+          check laundry-service-engineer services/laundry
+          check finance-service-engineer services/finance
+          check shared-infrastructure-engineer services/shared/infrastructure
+          check task-manager docs/backlog docs/sprint-backlog.md
+          check qa-engineer docs/qa services/contract/tests services/inventory/tests services/logistics/tests services/laundry/tests services/finance/tests apps/frontend-portal/tests apps/api-gateway/tests
+          check devops-engineer compose.dev.yml .github scripts
+
+  inventory-service-tests:
+    runs-on: ubuntu-latest
+    # TODO(devops-engineer): once path filtering is worth the complexity,
+    # scope this to PRs touching services/inventory instead of always
+    # running. Left unconditional for now since it's the only service with
+    # real code.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - working-directory: services/inventory
+        run: |
+          npm ci
+          npm test
