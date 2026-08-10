@@ -4,3 +4,6 @@
 # The shareable collection lives at services/inventory/postman_collection.json
 .postman/
 postman/
+
+# Live-channel git worktrees (nested, per operational mode)
+.worktrees/
