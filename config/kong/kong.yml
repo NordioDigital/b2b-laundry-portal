@@ -34,6 +34,62 @@ services:
         paths:
           - /api/v1/inventory
         plugins:
+          # Guard (DEFECT-001): Kong's bundled jwt plugin ES/ECDSA verify path
+          # RAISES a Lua error ("Signature must be 64 bytes.") when the decoded
+          # signature isn't the exact length for the alg, instead of returning a
+          # verification failure. That error escapes the plugin's protected call
+          # and surfaces as HTTP 500 at the auth boundary (wrong status class,
+          # pollutes error-rate monitoring). A correctly-sized-but-wrong sig 401s
+          # fine — the trigger is signature *shape*, not validity.
+          #
+          # This pre-function runs BEFORE jwt (higher plugin priority) and, for
+          # ECDSA algs only, rejects any token whose signature byte-length is
+          # wrong with a clean 401 — matching the jwt plugin's own "Invalid
+          # signature" contract. Non-ECDSA tokens, missing/structurally-malformed
+          # tokens, and correctly-sized signatures all fall through untouched to
+          # the jwt plugin, which already handles them with 401.
+          - name: pre-function
+            config:
+              access:
+                - |
+                  local ECDSA_SIG_BYTES = { ES256 = 64, ES384 = 96, ES512 = 132 }
+
+                  local function b64url_decode(s)
+                    if not s then return nil end
+                    s = s:gsub("-", "+"):gsub("_", "/")
+                    local rem = #s % 4
+                    if rem == 2 then s = s .. "=="
+                    elseif rem == 3 then s = s .. "="
+                    elseif rem == 1 then return nil end
+                    return ngx.decode_base64(s)
+                  end
+
+                  local auth = kong.request.get_header("authorization")
+                  if not auth then return end            -- no token: jwt -> 401
+
+                  local token = auth:match("^%s*[Bb]earer%s+(.-)%s*$")
+                  if not token or token == "" then return end
+
+                  -- Split on '.'; keep empties so a missing segment is caught.
+                  local parts, i = {}, 1
+                  for seg in (token .. "."):gmatch("(.-)%.") do
+                    parts[i] = seg
+                    i = i + 1
+                  end
+                  if #parts ~= 3 then return end          -- structurally malformed: jwt -> 401
+
+                  local header_json = b64url_decode(parts[1])
+                  if not header_json then return end       -- undecodable header: jwt -> 401
+
+                  local alg = header_json:match('"alg"%s*:%s*"([^"]+)"')
+                  local need = alg and ECDSA_SIG_BYTES[alg]
+                  if not need then return end              -- non-ECDSA alg: jwt handles safely
+
+                  local sig = b64url_decode(parts[3])
+                  if not sig or #sig ~= need then
+                    return kong.response.exit(401, { message = "Invalid signature" })
+                  end
+                  -- correct shape: defer to jwt plugin for real verification
           # Verify NordioApex (Supabase) JWTs at the edge. Missing/invalid/
           # expired tokens are rejected with 401 before reaching the service.
           - name: jwt
