@@ -29,7 +29,12 @@ clearly specced work fanned out from those channels or from you directly.
 |---|---|---|
 | `task-manager` | `docs/backlog/`, `docs/sprint-backlog.md` | any application code, `.claude/agents/*` |
 | `qa-engineer` | `docs/qa/`, test dirs (`*/tests/`) in every service/app | any application source code, `docs/backlog/*` |
-| `devops-engineer` | `compose.dev.yml` (+ future `compose.*.yml`), `.github/workflows/`, `scripts/`, env/secrets conventions | any `services/*/Dockerfile`, any application source code |
+| `devops-engineer` | `compose.dev.yml` (+ future `compose.*.yml`), `.github/workflows/`, `scripts/`, env/secrets conventions | any `services/*/Dockerfile`, any application source code, `infra/` |
+| `infrastructure-engineer` | the platform *beneath* DevOps — future `infra/`/`deploy/` IaC (cloud/provider, network, host capacity, DB sizing), prod-like environments | `compose.dev.yml`, `.github/`, `scripts/`, any `services/*`/Dockerfile, `config/kong/kong.yml` |
+
+**Two coordination-layer conventions:**
+- **QA waits — it does not self-start.** QA (Wave 3) only begins once the task is marked `Ready for QA` **and** every owning engineer (Backend as the single Backend interface, API Gateway, and/or Frontend) has self-checked their own area and confirmed readiness to QA. This stops premature testing against a moving target (the "firefighting" failure mode).
+- **DevOps buffers Infrastructure.** Back-end, Front-end, and QA bring deployment failures, crashes, and env-var needs to **DevOps**, which builds automation so they never need to talk to Infrastructure directly. **DevOps escalates to `infrastructure-engineer` only when the underlying platform itself is broken** (cloud, network, host capacity). Infrastructure otherwise partners **directly** with Backend (DB sizing, low-level network, infra-caused API latency) and QA (isolated prod-like test environments, shared storage/DB access), and rarely Frontend (resource/log diagnosis).
 
 **Build roles:**
 
