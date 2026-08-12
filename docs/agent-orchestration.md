@@ -31,18 +31,32 @@ clearly specced work fanned out from those channels or from you directly.
 | `qa-engineer` | `docs/qa/`, test dirs (`*/tests/`) in every service/app | any application source code, `docs/backlog/*` |
 | `devops-engineer` | `compose.dev.yml` (+ future `compose.*.yml`), `.github/workflows/`, `scripts/`, env/secrets conventions | any `services/*/Dockerfile`, any application source code |
 
-**Build roles** (each owns exactly one directory of product code):
+**Build roles:**
 
 | Subagent (`.claude/agents/*.md`) | Owns | Cannot touch |
 |---|---|---|
 | `api-gateway-engineer` | `apps/api-gateway/`, `config/kong/` | any `/services/*` DB code |
 | `frontend-engineer` | `apps/frontend-portal/` | any `/services/*`, gateway config |
-| `contract-service-engineer` | `services/contract/` (Postgres) | other services, gateway, kong |
-| `inventory-service-engineer` | `services/inventory/` (MongoDB) | other services, gateway, kong |
-| `logistics-service-engineer` | `services/logistics/` (Postgres) | other services, gateway, kong |
-| `laundry-service-engineer` | `services/laundry/` (DB TBD) | other services, gateway, kong |
-| `finance-service-engineer` | `services/finance/` (DB TBD) | other services, gateway, kong |
-| `shared-infrastructure-engineer` | `services/shared/infrastructure/` | business logic in any service |
+| `backend-engineer` | **all business microservices** under `services/*` (contract, inventory, logistics, laundry, finance + any new one the PM adds) | gateway config, frontend, `compose.dev.yml`/CI, `services/shared/infrastructure/`, `CLAUDE.md` |
+| `shared-infrastructure-engineer` | `services/shared/infrastructure/` (third-party SDK wrappers) | business logic in any service |
+
+**Backend is a single lead, not a team channel.** `backend-engineer` is the one
+interface to every other channel AND a team lead: it may **delegate** focused or
+parallel per-service work to specialist subagents, each of which owns exactly one
+service directory (which restores strict per-directory isolation for that unit of
+work). The specialists are delegated to by the lead — they are **not** their own
+live channels:
+
+| Specialist subagent (delegated by `backend-engineer`) | Owns when delegated |
+|---|---|
+| `contract-service-engineer` | `services/contract/` (Postgres) |
+| `inventory-service-engineer` | `services/inventory/` (MongoDB) |
+| `logistics-service-engineer` | `services/logistics/` (Postgres) |
+| `laundry-service-engineer` | `services/laundry/` (DB TBD) |
+| `finance-service-engineer` | `services/finance/` (DB TBD) |
+
+The `backend-engineer` stays accountable for integrating their work, holding Rule 3
+(no service touches another's DB), and running the boundary checks before QA.
 
 `CLAUDE.md` (the architecture rulebook) is loaded automatically for every
 subagent — you don't need to repeat those rules per agent, but each agent's
@@ -58,27 +72,27 @@ pull requests (see §6).
 
 ## 2. The live channel model
 
-Six channels, each a real terminal session you can talk to — sized to what
-one person can actually supervise at once (2-4 live sessions is the
-practical ceiling most people report before review overhead outpaces the
-benefit; treat Backend as one seat even though several sessions sit behind
-it).
+Six channels, each a real session you can talk to — sized to what one person
+can actually supervise at once (2-4 live sessions is the practical ceiling
+most people report before review overhead outpaces the benefit). Backend is a
+single lead session; it delegates to per-service specialist subagents itself,
+so you still only supervise one Backend seat.
 
 | # | Channel | Session(s) | Notes |
 |---|---|---|---|
 | 1 | **You + Task Manager** | `task-manager` | Not a build channel — this is where requirements become epics/stories/tasks. Everything downstream reads from what this channel writes to `docs/backlog/` and `docs/sprint-backlog.md`. |
 | 2 | **Frontend** | `frontend-engineer` | Where you describe a UI/feature change. |
 | 3 | **API Gateway** | `api-gateway-engineer` | Contract-first hub. Frontend and Backend both negotiate through this channel whenever a route/contract needs to change. |
-| 4 | **Backend** | `contract-service-engineer`, `inventory-service-engineer`, `logistics-service-engineer`, `laundry-service-engineer`, `finance-service-engineer`, `shared-infrastructure-engineer` | A **team**, not one merged session — each microservice keeps its own worktree and its own context so `CLAUDE.md` Rule 3 (physical data isolation) holds even under live iteration. You watch this as one conceptual channel; underneath, the relevant service session(s) pick up the work. |
+| 4 | **Backend** | `backend-engineer` | **One lead session** that owns every business microservice and is the single Backend interface to the other channels. When work needs to fan out, the lead **delegates** to per-service specialist subagents (via the Task tool, `isolation: worktree` for parallel builds) — each specialist owns exactly one service dir, so Rule 3 (physical data isolation) still holds under iteration. You talk to the one lead; it coordinates its specialists. `shared-infrastructure-engineer` stays a separate role for third-party SDK wrappers. |
 | 5 | **QA** | `qa-engineer` | Pulls in once Frontend/Gateway/Backend say a task is ready, verifies through the gateway, signs off or bounces it back. |
-| 6 | **DevOps** | `devops-engineer` | Infrastructure, not a feature-building channel. Owns `compose.dev.yml`, CI (`.github/workflows/`), and `scripts/`. Backend messages this channel when a new service needs to join the Docker network or CI; QA messages it if a test needs a new environment/fixture. Doesn't own any service's Dockerfile — that stays with the service engineer. |
+| 6 | **DevOps** | `devops-engineer` | Infrastructure, not a feature-building channel. Owns `compose.dev.yml`, CI (`.github/workflows/`), and `scripts/`. Backend messages this channel when a new service needs to join the Docker network or CI; QA messages it if a test needs a new environment/fixture. Doesn't own any service's Dockerfile — that stays with the Backend Engineer. |
 
 This directly answers what you described: you type into the Frontend
 channel, it messages the API Gateway channel about the contract it needs,
-Gateway messages the relevant Backend service session(s), they confirm
-back, Gateway publishes the contract, Frontend picks it up and tests — back
-and forth until it actually works, without you relaying every message by
-hand.
+Gateway messages the Backend Engineer (who handles it or delegates to a
+service specialist), it confirms back, Gateway publishes the contract,
+Frontend picks it up and tests — back and forth until it actually works,
+without you relaying every message by hand.
 
 ### 2.1 Setting up a channel
 
@@ -128,10 +142,10 @@ Example: in the Frontend channel —
 > add that, then message the qa session once we've got something testable."
 
 The Frontend session finds and messages the Gateway session; Gateway may in
-turn message the relevant Backend service session(s) (Logistics, for ETA
-data); once the contract's published to `kong.yml`, Gateway messages
-Frontend back; you watch this happen instead of typing it yourself into
-three terminals.
+turn message the Backend Engineer (who handles the Logistics ETA work itself
+or delegates it to the logistics specialist); once the contract's published
+to `kong.yml`, Gateway messages Frontend back; you watch this happen instead
+of typing it yourself into three terminals.
 
 ### 2.3 If this outgrows plain messaging: Agent Teams
 
@@ -160,7 +174,8 @@ orchestration handler. In live mode this is where Frontend/Backend
 negotiation happens (§2.2) before the contract is considered published.
 
 **Wave 2 — Backend + Frontend, in parallel:** once the contract is
-published, the relevant service session(s) and Frontend build against it
+published, the Backend Engineer (building the service itself, or delegating to
+a per-service specialist subagent) and Frontend build against it
 simultaneously — live sessions coordinate by messaging each other if
 something's unclear; batch subagents just work from the published contract
 since they can't message mid-flight.
@@ -239,14 +254,22 @@ scripts/check-agent-boundaries.sh <owner> <owned-prefix>
 ```
 
 for whichever owner's prefix(es) the PR actually touched, mapped from the
-table in §1, plus each service's own test suite. A PR that touches two
-owners' directories should almost never happen under the contract-first
-model — if it does, the boundary job fails by design, which is a signal the
-contract wasn't published first (or, in live mode, that a Backend session
-edited outside its own worktree/directory), and Wave 1 should be redone.
-The workflow currently only wires up `services/inventory/`'s test suite
-since it's the only service with real code — `devops-engineer` adds a
-matching job as each other service comes online.
+table in §1, plus each service's own test suite. The `backend-engineer` owns
+all of `services/*` (except `services/shared/infrastructure/`), so its check
+lists every service prefix the change touched — a single Backend change may
+legitimately span more than one service now, e.g.:
+
+```
+scripts/check-agent-boundaries.sh backend-engineer services/inventory services/contract
+```
+
+When the lead delegates to a specialist subagent on `isolation: worktree`, that
+specialist's diff should touch only its one service dir — check it against that
+single prefix. A PR that crosses a *non-service* boundary (into gateway,
+frontend, or DevOps files) still fails by design — a signal the contract wasn't
+published first, and Wave 1 should be redone. The workflow currently only wires
+up `services/inventory/`'s test suite since it's the only service with real
+code — `devops-engineer` adds a matching job as each other service comes online.
 
 ## 7. What the PM (you) actually does
 
