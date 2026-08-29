@@ -1,0 +1,66 @@
+/* Global reset + base — the design leans on 1px borders and soft fills, 14px
+   base, antialiased. Fonts (Manrope / JetBrains Mono) are injected via
+   next/font in layout.tsx and exposed as CSS variables. */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-manrope), system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  letter-spacing: -0.005em;
+  color: #131c2e;
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+}
+
+/* Numeric / mono contexts (IDs, prices, times). */
+.mono {
+  font-family: var(--font-mono), "JetBrains Mono", monospace;
+}
+
+/* Screen-mount animations from the handoff. */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.28s ease;
+}
+
+.slide-in {
+  animation: slideIn 0.28s ease;
+}
+
+/* Inputs pick up the coral focus ring to match the accent system. */
+input:focus {
+  border-color: #ff6b35 !important;
+  box-shadow: 0 0 0 3px rgba(255, 107, 53, 0.12);
+}
