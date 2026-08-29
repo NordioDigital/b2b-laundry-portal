@@ -60,7 +60,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - working-directory: services/inventory
+      - name: Install deps (postinstall fetches the mongod binary for the integration test)
+        working-directory: services/inventory
+        run: npm ci
+      # Guards OBS-001 (docs/qa): mongoStore.integration.test.ts self-skips and
+      # still reports "passed" when mongod is unavailable (deferred/failed
+      # postinstall, --ignore-scripts), which would let CI go green without ever
+      # exercising the Mongo atomic path TASK-003 depends on. Fail hard if the
+      # runtime skip marker appears. Path-independent: keys off the test's own
+      # skip warning, not the binary cache location.
+      - name: Run inventory test suite (fail if the Mongo integration test skips)
+        working-directory: services/inventory
         run: |
-          npm ci
-          npm test
+          set -eo pipefail
+          npm test 2>&1 | tee jest-output.log
+          if grep -q "mongo integration] skipped" jest-output.log; then
+            echo "::error::Inventory Mongo integration test SKIPPED at runtime (mongod unavailable) — OBS-001. The atomic-shortfall path (TASK-003) was not exercised; a green suite here is misleading. Failing the job."
+            exit 1
+          fi
