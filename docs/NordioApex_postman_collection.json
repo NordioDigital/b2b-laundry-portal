@@ -1,0 +1,421 @@
+{
+  "info": {
+    "name": "NordioApex — Admin API",
+    "description": "Admin API for NordioApex. Auth: either x-admin-key (platform bootstrap, set adminKey) OR a NordioApex Bearer JWT (set accessToken) — platform owners can do everything, org admins are scoped to their org. The collection sends x-admin-key by default; to test as an org admin, set accessToken and switch a request's Authorization to Bearer {{accessToken}}. Chain ids via the orgId/appId/roleId/permissionId/userId variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "x-admin-key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{adminKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "adminKey",
+      "value": ""
+    },
+    {
+      "key": "orgId",
+      "value": ""
+    },
+    {
+      "key": "appId",
+      "value": ""
+    },
+    {
+      "key": "roleId",
+      "value": ""
+    },
+    {
+      "key": "permissionId",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health (no auth)",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create organization",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"slug\": \"nordio\",\n  \"name\": \"Nordio Digital\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/orgs",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orgs"
+          ]
+        }
+      }
+    },
+    {
+      "name": "List organizations",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/orgs",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orgs"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create application (in org)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"slug\": \"b2b-laundry-portal\",\n  \"name\": \"B2B Laundry Portal\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/orgs/{{orgId}}/apps",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orgs",
+            "{{orgId}}",
+            "apps"
+          ]
+        }
+      }
+    },
+    {
+      "name": "List applications (in org)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/orgs/{{orgId}}/apps",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orgs",
+            "{{orgId}}",
+            "apps"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create role (in app)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"key\": \"staff\",\n  \"name\": \"Staff\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/apps/{{appId}}/roles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "apps",
+            "{{appId}}",
+            "roles"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create permission (in app)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"key\": \"inventory:read\",\n  \"description\": \"View inventory\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/apps/{{appId}}/permissions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "apps",
+            "{{appId}}",
+            "permissions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Attach permission to role",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"permissionId\": \"{{permissionId}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/roles/{{roleId}}/permissions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "roles",
+            "{{roleId}}",
+            "permissions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create user (Supabase Auth)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@nordio.se\",\n  \"password\": \"change-me-strong\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Add user to org (membership)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"orgRole\": \"admin\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/orgs/{{orgId}}/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orgs",
+            "{{orgId}}",
+            "members"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Assign user a role in app",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"roleId\": \"{{roleId}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/apps/{{appId}}/assignments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "apps",
+            "{{appId}}",
+            "assignments"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Who am I (/me)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Grant platform owner",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/platform-owners",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "platform-owners"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"{{userId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Deactivate user (platform)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/users/{{userId}}/deactivate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "{{userId}}",
+            "deactivate"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reactivate user (platform)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/users/{{userId}}/reactivate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "{{userId}}",
+            "reactivate"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Remove user from org (org-scoped)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/orgs/{{orgId}}/members/{{userId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "orgs",
+            "{{orgId}}",
+            "members",
+            "{{userId}}"
+          ]
+        }
+      }
+    }
+  ]
+}

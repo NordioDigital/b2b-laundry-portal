@@ -51,10 +51,23 @@ services:
     networks:
       - laundry-network
 
+  frontend-portal:
+    build: ./apps/frontend-portal
+    container_name: b2b-frontend-portal
+    environment:
+      NODE_ENV: production
+      PORT: 3081
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000/api/v1
+    ports:
+      - "3081:3081"
+    networks:
+      - laundry-network
+    depends_on:
+      - kong-gateway
+
 networks:
   laundry-network:
     driver: bridge
 
 volumes:
   inventory-data:
-
